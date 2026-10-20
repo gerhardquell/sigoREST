@@ -566,14 +566,22 @@ func FetchZAIModels() ([]Model, error) {
 // **********************************************************************
 // Longcat (Meituan) — statische Parameter-Tabelle
 // Die Longcat /v1/models API liefert nur {id, object, owned_by}, keine
-// Preise/Limits. Bekannte Modelle werden angereichert; unbekannte erhalten
-// sichere Defaults. Preise laut models.dev (Stand 2026-08), USD/1M tokens.
+// Preise/Limits. Bekannte Modelle werden angereichert; unbekannte bekommen
+// den Höchstpreis (priceUnknown). Preise laut longcat.chat/platform/docs/
+// pricing (Stand 2026-10-20, USD/1M, dort als befristeter Rabatt markiert).
 var longcatKnownModels = map[string]Model{
 	"LongCat-2.0": {
 		ID: "LongCat-2.0", Shortcode: "longcat2",
 		Endpoint: longcatChatEndpoint, APIKeyEnv: "LONGCAT_API_KEY",
 		MaxInputTokens: 1000000, MaxOutputTokens: 131072,
-		InputCost: 0.75, OutputCost: 2.95,
+		InputCost: 0.30, OutputCost: 1.20, CachedInputCost: 0.006,
+		MinTemperature: 0.0, MaxTemperature: 2.0,
+	},
+	"LongCat-2.5-Preview": {
+		ID: "LongCat-2.5-Preview", Shortcode: "longcat25p",
+		Endpoint: longcatChatEndpoint, APIKeyEnv: "LONGCAT_API_KEY",
+		MaxInputTokens: 1000000, MaxOutputTokens: 131072,
+		InputCost: 0.30, OutputCost: 1.20, CachedInputCost: 0.006,
 		MinTemperature: 0.0, MaxTemperature: 2.0,
 	},
 }
