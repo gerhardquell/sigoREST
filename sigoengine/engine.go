@@ -334,7 +334,7 @@ func doLog(level LogLevel, msg string, fields map[string]interface{}) {
 		fmt.Fprintln(os.Stderr, string(data))
 	} else {
 		fmt.Fprintf(os.Stderr, "%s %-5s pid=%d: %s",
-			entry.Time.Format("2006-01-02T15:04:05Z"), entry.Level, entry.PID, msg)
+			entry.Time.Format(time.RFC3339), entry.Level, entry.PID, msg)
 		for k, v := range fields {
 			fmt.Fprintf(os.Stderr, " %s=%v", k, v)
 		}

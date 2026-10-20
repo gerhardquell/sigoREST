@@ -109,8 +109,10 @@ Beide Fixes sind live (Binary deployt, Dienst neu gestartet).
   bei `/v1/chat/completions` und `/v1/messages` echte Usage, `costs.db`
   bucht exakt. `input_tokens: 0` steht nur im `message_start`-Event der
   Bridge; die echten Werte folgen im abschließenden `message_delta`.
-- [ ] Log-Zeitstempel enden auf `Z`, sind aber Lokalzeit (`13:23:43Z` =
+- [x] Log-Zeitstempel enden auf `Z`, sind aber Lokalzeit (`13:23:43Z` =
   13:23:43 CEST).
+  Erledigt (2026-10-20): `doLog` schreibt RFC3339 mit Offset
+  (`2026-10-20T18:14:21+02:00`); das `Z` war ein festes Zeichen im Format.
 - [ ] Alte Mammouth-Einträge in `costs.db` sind mit falschen Preisen
   gebucht (diesen Monat ~$16 gebucht, ~$11,60 echt). Bewusst nicht
   rückwirkend korrigiert.
