@@ -4,6 +4,58 @@ Dieses Dokument enthält detaillierte Historie vergangener Entwicklungssessions.
 
 ---
 
+## Session 2026-10-20: kimi-Temperatur, Preistabellen Moonshot/Z.ai/Longcat, Schutz gegen preislose Modelle
+
+**Zielsetzung:**
+Die beiden Punkte aus golisp2 (TODO 20261020) abarbeiten: kimi-Calls scheitern mit HTTP 400, zai bucht gecachte Tokens zum vollen Preis. Daraus wurde eine Durchsicht aller drei Provider, deren Preise nur aus unserer statischen Tabelle kommen.
+
+**Was herausgefunden wurde:**
+
+- **kimi-Temperatur:** Nur `kimi-k2.5` stand in `moonshotKnownModels`. Alle anderen kimi-Modelle (k2.6, k2.7-code, k2.7-code-highspeed, k3) fielen in den Zweig für unbekannte Modelle mit pauschal 0–2. Moonshot erlaubt dort nur 1, golisp2 schickt 0.2 → jeder Call 400.
+- **Die statischen Preistabellen waren an vielen Stellen falsch, und niemand hat es gemerkt:**
+  - Ohne Preis, also mit $0 am Budget-Hard-Stop vorbei: alle vier kimi-Modelle, `glm-5.2`, `glm-5.3-flashx`, `LongCat-2.5-Preview`.
+  - Veraltet: fast alle glm-Preise (z.B. `glm-5.3` 1/4 statt 1.4/4.4), LongCat-2.0 mit 0.75/2.95 statt 0.30/1.20.
+  - Kein Cache-Preis bei Z.ai und Longcat, obwohl beide einen haben. Bei golisp2 mit 99 % Cache-Treffern war `costs.db` damit nur eine grobe obere Schranke.
+- **`max_tokens` 4096 bei Denkmodellen:** Schickt der Client nichts, setzt sigoREST `MaxOutputTokens` ein. Bei kimi sind das 4096, Moonshots eigener Default liegt bei kimi-k3 bei 131072. Bei einem trivialen „Sag nur: ok“ gingen 162 von 165 Tokens ins Nachdenken. Z.ai (glm-5-turbo: 164 von 166) hat dasselbe Muster, ist aber noch offen.
+- **Log-Zeitstempel:** Das `Z` in `"2006-01-02T15:04:05Z"` war ein festes Zeichen, keine Zeitzone.
+- **Falsche Behauptung des Statusline-Subagenten:** Er meldete Klartext-API-Keys in `~/.bashrc`. Die Prüfung ergab: keine Keys dort, sie liegen in `~/.env` (400). Dieselbe falsche Angabe stand auch in TODO.md.
+
+**Was gemacht wurde (alle Commits auf `main`, ab `bac6093` nur lokal):**
+
+| Commit | Inhalt |
+|---|---|
+| `05d4a6b` | gofmt über das ganze Repo (nur Whitespace) |
+| `7c3da38` | `moonshotTempRange`: `kimi-*` bekommt 1–1, auch für künftige Modelle |
+| `529d23e` | CSV: max. 5 Nachkommastellen (Gerhards Änderung, Rundung statt `'f', 5`); CLAUDE.md gegliedert + gofmt-Regel |
+| `0ce15da` | kimi-Preise inkl. Cache und Kontextfenster (platform.kimi.ai) |
+| `8793ed8` | Z.ai-Tabelle komplett nach docs.z.ai, inkl. Cache; `glm-5.2`/`glm-5.3-flashx` neu |
+| `5832bc8` | `priceUnknown`: neue Modelle ohne Tabelleneintrag buchen den Provider-Höchstpreis + Log-Warnung |
+| `bac6093` | Longcat-Preise offiziell (longcat.chat), beide Modelle |
+| `ebb61f1` | Log-Zeitstempel RFC3339 mit Offset |
+| `f7d1752` | `glm-5-turbo`/`glm-5v-turbo` nach models.dev (nicht auf der Z.ai-Seite) |
+| `ab57afb` | kimi: `MaxOutputTokens` 0 → kein `max_tokens`, Moonshot-Default gilt |
+
+Jede Änderung live geprüft: Test-Server auf 19080 mit echtem Call, Kosten von Hand nachgerechnet (z.B. zai-Cache: 3412 von 3413 Tokens zum Cache-Satz, $0.00012456 statt ~$0.0007), danach Live-Dienst per `cmp` des Binarys und `/api/models`.
+
+**Erkenntnisse & Learnings:**
+
+1. **Statische Preistabellen verrotten still.** Ein neues Modell ist per `/models` sofort nutzbar, bucht ohne Tabelleneintrag aber $0. Das fällt nur auf, wenn jemand nachrechnet. Deshalb jetzt `priceUnknown`: lieber zu viel buchen als das Budget aushebeln. Gleich beim ersten Boot schlug die Warnung bei `LongCat-2.5-Preview` an.
+2. **Defaults für unbekannte Modelle sind Annahmen, die bei der nächsten Modellgeneration brechen.** Temperatur 0–2 und `max_tokens` 4096 passten zu den alten Modellen, nicht zu Denkmodellen. Wo der Provider einen eigenen Default hat, ist „nichts senden“ (`MaxOutputTokens: 0`) die bessere Wahl.
+3. **Das Kommunikationsprotokoll (`-comm-log`) ist der schnellste Beweis dafür, was wirklich upstream geht.** So ließ sich ohne Rätselraten zeigen, dass kein `max_tokens` mehr gesendet wird und die Temperatur auf 1 steht.
+4. **Subagenten-Berichte prüfen, bevor man sie weitergibt.** Die Behauptung „Keys in `.bashrc`“ war falsch und stand schon in TODO.md. Eine maskierte `grep`-Prüfung kostete eine Minute.
+5. **Absprachen gehören in die CLAUDE.md.** Die gofmt-Regel war vereinbart, stand aber nirgends. Deshalb blieben fremde Dateien zunächst unformatiert. Jetzt steht sie drin.
+6. **`'f', 5` füllt mit Nullen auf (`1.25000`) und brach einen Test.** „Höchstens 5 Stellen“ heißt `math.Round(v*1e5)/1e5` mit `'f', -1`.
+7. **Deployment:** Der Auto-Modus blockiert das Überschreiben von `/usr/local/sbin/sigoREST`. Ablauf jetzt: Claude baut, Gerhard stoppt, kopiert und startet, Claude prüft mit `cmp` und curl.
+
+**Offen:**
+- Z.ai-Denkmodelle: `max_tokens` 4096 wie vorher bei kimi; Z.ai-Default nicht nachgeschlagen.
+- Monatlicher Abgleich der Preisseiten Moonshot/Z.ai/Longcat (Longcat-Preise sind als befristeter Rabatt markiert).
+- Mammouth-Spend $21,68 vs. ~$11,60 im Account prüfen (Gerhard).
+
+**Co-Autor**: Claude Opus 5.5 — Session vom 20. Oktober 2026.
+
+---
+
 ## Session 2026-10-12: Prompt-Audit der Claude-Code-Konfiguration, CLAUDE.md entschlackt, README in README.md.d/ aufgeteilt
 
 **Zielsetzung:**
