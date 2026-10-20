@@ -78,7 +78,7 @@ Beide Fixes sind live (Binary deployt, Dienst neu gestartet).
   inzwischen gelöscht. `KEY_0`/`KEY_1` sind Gerhards Keys
   (`OMNIROUTE_API_KEY_0`/`_1`), nur falsch benannt. Wer sie um 13:23 mit
   `claude-opus-4-7` benutzt hat, ist unbekannt. Die Keys stehen in der
-  Login-Umgebung (`~/.bashrc`), jeder Prozess hat sie.
+  Login-Umgebung (`~/.env`, nicht `~/.bashrc`), jeder Prozess hat sie.
   Dateisuche nach `cheaperinference.com`/`OMNIROUTE_API_KEY` in `~`,
   `/u`, `/usr/local` und `/etc` ergab keinen lokalen Direkt-Aufrufer. Der
   pi-Agent (`~/.pi/agent`) geht über sigoREST
@@ -86,7 +86,7 @@ Beide Fixes sind live (Binary deployt, Dienst neu gestartet).
   2026-10-07 um 17:35. Übrig bleiben internes Routing bei cheaperinference
   oder ein Leck der Keys. Vorschlag:
   - [x] `KEY_0`/`KEY_1` vorsorglich tauschen, dann neue Keys in
-    `/usr/local/slib/sigoREST/.env` und `~/.bashrc` eintragen und sigoREST
+    `/usr/local/slib/sigoREST/.env` und `~/.env` eintragen und sigoREST
     neu starten.
   - [x] cheaperinference-Support fragen, warum Calls auf `claude-opus-4-7`
     mit 0 Tokens unter Gerhards Keys stehen (13:23:29–38), obwohl von ihm
