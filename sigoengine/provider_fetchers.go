@@ -73,38 +73,40 @@ var moonshotKnownModels = map[string]Model{
 	"kimi-k2.5": {
 		ID: "kimi-k2.5", Shortcode: "kimi",
 		Endpoint: moonshotChatEndpoint, APIKeyEnv: "MOONSHOT_API_KEY",
-		MaxInputTokens: 256000, MaxOutputTokens: 4096,
+		MaxInputTokens: 256000, MaxOutputTokens: 0,
 		InputCost: 0.6, OutputCost: 3.0,
 		// Thinking-Modell: Moonshot akzeptiert nur temperature=1.
 		// Min==Max signalisiert "fixed temperature" → main.go erzwingt den Wert.
 		MinTemperature: 1.0, MaxTemperature: 1.0,
 	},
 	// Preise laut platform.kimi.ai/docs/pricing (Stand 2026-10-20, USD/1M).
+	// kimi sind Denkmodelle: MaxOutputTokens 0 = kein max_tokens senden, dann
+	// gilt der Moonshot-Default (kimi-k3: 131072). 4096 reichte oft nicht.
 	"kimi-k3": {
 		ID: "kimi-k3", Shortcode: "kimik3",
 		Endpoint: moonshotChatEndpoint, APIKeyEnv: "MOONSHOT_API_KEY",
-		MaxInputTokens: 1048576, MaxOutputTokens: 4096,
+		MaxInputTokens: 1048576, MaxOutputTokens: 0,
 		InputCost: 3.00, OutputCost: 15.00, CachedInputCost: 0.30,
 		MinTemperature: 1.0, MaxTemperature: 1.0,
 	},
 	"kimi-k2.7-code": {
 		ID: "kimi-k2.7-code", Shortcode: "kimik27-cod",
 		Endpoint: moonshotChatEndpoint, APIKeyEnv: "MOONSHOT_API_KEY",
-		MaxInputTokens: 262144, MaxOutputTokens: 4096,
+		MaxInputTokens: 262144, MaxOutputTokens: 0,
 		InputCost: 0.95, OutputCost: 4.00, CachedInputCost: 0.19,
 		MinTemperature: 1.0, MaxTemperature: 1.0,
 	},
 	"kimi-k2.7-code-highspeed": {
 		ID: "kimi-k2.7-code-highspeed", Shortcode: "kimik27-codhs",
 		Endpoint: moonshotChatEndpoint, APIKeyEnv: "MOONSHOT_API_KEY",
-		MaxInputTokens: 262144, MaxOutputTokens: 4096,
+		MaxInputTokens: 262144, MaxOutputTokens: 0,
 		InputCost: 1.90, OutputCost: 8.00, CachedInputCost: 0.38,
 		MinTemperature: 1.0, MaxTemperature: 1.0,
 	},
 	"kimi-k2.6": {
 		ID: "kimi-k2.6", Shortcode: "kimik26",
 		Endpoint: moonshotChatEndpoint, APIKeyEnv: "MOONSHOT_API_KEY",
-		MaxInputTokens: 262144, MaxOutputTokens: 4096,
+		MaxInputTokens: 262144, MaxOutputTokens: 0,
 		InputCost: 0.95, OutputCost: 4.00, CachedInputCost: 0.16,
 		MinTemperature: 1.0, MaxTemperature: 1.0,
 	},
@@ -417,13 +419,17 @@ func FetchMoonshotModels() ([]Model, error) {
 			sc := generateProviderShortcode(item.ID, used)
 			used[sc] = true
 			minT, maxT := moonshotTempRange(item.ID)
+			maxOut := 4096
+			if strings.HasPrefix(item.ID, "kimi-") {
+				maxOut = 0 // Denkmodell: Moonshot-Default statt 4096
+			}
 			result = append(result, Model{
 				ID:              item.ID,
 				Shortcode:       sc,
 				Endpoint:        moonshotChatEndpoint,
 				APIKeyEnv:       "MOONSHOT_API_KEY",
 				MaxInputTokens:  128000,
-				MaxOutputTokens: 4096,
+				MaxOutputTokens: maxOut,
 				MinTemperature:  minT,
 				MaxTemperature:  maxT,
 			})
