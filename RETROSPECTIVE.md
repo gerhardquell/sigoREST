@@ -4,6 +4,49 @@ Dieses Dokument enthält detaillierte Historie vergangener Entwicklungssessions.
 
 ---
 
+## Session 2026-12-01: Claude-Code-Suffix `[1m]`, Mammouth-422 als Budget-Stopp, Version 1.2
+
+**Zielsetzung:**
+Gerhard brachte die Mitschrift einer anderen Session: Claude Code schickt im Auto-Modus Modellnamen wie `claude-sonnet-5[1m]`, sigoREST antwortete mit `not_found_error`. Die andere Session konnte nichts ändern, weil der Auto-Modus alles außer Lesen blockierte. Erstmals als Teamleiter gearbeitet: Code von Haiku schreiben lassen, selbst prüfen.
+
+**Was herausgefunden wurde:**
+
+- **`[1m]` ist eine Claude-Code-Konvention**, kein Modellname: Sie wählt die Variante mit 1M-Kontext. Alle vier Aufrufer von `lookupModel` (Chat, Embeddings, `/v1/messages`, `providerForModel`) rechnen danach mit `lr.ID` weiter. Ein `TrimSuffix` an dieser einen Stelle reicht also für alle Pfade.
+- **Mammouth meldet ein 3-Stunden-Team-Limit ($1,00) als HTTP 422** mit `type: budget_exceeded`. `classifyHTTPError` kannte Budget-Fehler nur bei 429/402, also ging der 422 als `400 invalid_request_error` an den Client. Entdeckt beim Verifikations-`curl` des `[1m]`-Fixes.
+- **Version stand seit Juni auf 1.1**, 151 Commits später; das Repo hatte kein einziges Tag.
+- **`claude-ci`:** Die Zeile aus der Mitschrift (`claude-Ende` → `claude-ci-Ende`) war schon korrigiert. Dafür gab `exit` ohne Argument den Status des `echo` zurück, `rc` blieb unbenutzt.
+
+**Was gemacht wurde (alle Commits auf `main`, gepusht inkl. Tag):**
+
+| Commit | Inhalt |
+|---|---|
+| `47f817c` | `lookupModel` verwirft `[1m]`; Subtest `glm-4.5[1m]` |
+| `5c91e8e` | 422 + Budget-Marker → `ErrQuotaExceeded`; Test mit echtem Body; CLAUDE.md + README_kosten-budget |
+| `f11d59b` | Version 1.2, Tag `v1.2` |
+
+Außerhalb des Repos: `/usr/local/bin/claude-ci` Zeile 22 → `exit "$rc"`.
+
+Verifikation: Test-Server 19080 mit `glm-5.3-flash[1m]` → HTTP 200. Live nach Deploy: `/api/version` → 1.2; `claude-sonnet-5[1m]` → HTTP 402 `billing_error` (vorher 400 `not_found_error`, dann 400 `invalid_request_error`).
+
+**Erkenntnisse & Learnings:**
+
+1. **Der Verifikations-Call ist selbst ein Test.** Der `curl` für `[1m]` fand den 422-Fall, den kein Unit-Test abgedeckt hätte.
+2. **Ein Fix kann eine unbelegte Annahme bestätigen.** Ob Mammouth wirklich HTTP 422 schickt oder nur `"code":"422"` im Body, war ohne Journal nicht zu sehen. Da der Fix nur bei 422 greift und der Client danach 402 bekam, ist der Status jetzt belegt.
+3. **Der Test-Server hat nicht alle Keys.** Der Mammouth-Key steht nur in `/usr/local/slib/sigoREST/.env` (600, root), nicht in `~/.env`. Test-Calls gegen den Test-Server deshalb über Z.ai/Moonshot/cheaperinference; Mammouth-Pfade erst live prüfen.
+4. **`sed` mit `^exit$` traf nicht**, weil die Zeile ein Leerzeichen am Ende hatte. Nach `sed -i` immer die Zeile anzeigen, `bash -n` allein beweist nichts.
+5. **Mitschriften anderer Sessions stimmen nicht immer mit dem Stand überein** (Zeilennummer um eins daneben, Änderung schon erledigt). Erst die Datei lesen, dann ändern.
+6. **Teamleiter-Modus funktioniert für kleine Fixes gut:** Haiku bekam exakte Anweisungen (Stelle, Code, Test, Prüfbefehle), die Berichte stimmten. Eigene Kontrolle mit `gofmt`, Build und gezieltem Testlauf bleibt Pflicht. `rtk` kürzt `go test -v`, für Einzelergebnisse `rtk proxy` nehmen.
+
+**Offen:**
+- `[1m]` über Mammouth mit echter Antwort prüfen, sobald das 3-Stunden-Limit frei ist.
+- Ob sigoREST beim 422 vor dem Fix Kanäle gewechselt hat: nur im Journal sichtbar (Claude hat keinen Zugriff).
+- `MITSCHRIFT.md.d/` liegt unversioniert im Repo.
+- Weiter offen aus Oktober: Mammouth-Spend vs. sigoREST-Anteil, Z.ai-Denkmodelle mit `max_tokens` 4096.
+
+**Co-Autor**: Claude Opus 5.5 — Session vom 1. Dezember 2026.
+
+---
+
 ## Session 2026-10-20: kimi-Temperatur, Preistabellen Moonshot/Z.ai/Longcat, Schutz gegen preislose Modelle
 
 **Zielsetzung:**
