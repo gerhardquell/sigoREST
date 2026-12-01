@@ -8,4 +8,4 @@ package sigoengine
 
 // Version ist die aktuelle Version von sigoREST/sigoE.
 // Wird von CLI und REST gemeinsam verwendet.
-const Version = "1.2"
+const Version = "1.3"

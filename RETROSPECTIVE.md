@@ -4,7 +4,7 @@ Dieses Dokument enthält detaillierte Historie vergangener Entwicklungssessions.
 
 ---
 
-## Session 2026-12-01: Claude-Code-Suffix `[1m]`, Mammouth-422 als Budget-Stopp, Version 1.2
+## Session 2026-12-01: Claude-Code-Suffix `[1m]`, Mammouth-422 als Budget-Stopp, Prüfer-Alias, Version 1.3
 
 **Zielsetzung:**
 Gerhard brachte die Mitschrift einer anderen Session: Claude Code schickt im Auto-Modus Modellnamen wie `claude-sonnet-5[1m]`, sigoREST antwortete mit `not_found_error`. Die andere Session konnte nichts ändern, weil der Auto-Modus alles außer Lesen blockierte. Erstmals als Teamleiter gearbeitet: Code von Haiku schreiben lassen, selbst prüfen.
@@ -14,6 +14,8 @@ Gerhard brachte die Mitschrift einer anderen Session: Claude Code schickt im Aut
 - **`[1m]` ist eine Claude-Code-Konvention**, kein Modellname: Sie wählt die Variante mit 1M-Kontext. Alle vier Aufrufer von `lookupModel` (Chat, Embeddings, `/v1/messages`, `providerForModel`) rechnen danach mit `lr.ID` weiter. Ein `TrimSuffix` an dieser einen Stelle reicht also für alle Pfade.
 - **Mammouth meldet ein 3-Stunden-Team-Limit ($1,00) als HTTP 422** mit `type: budget_exceeded`. `classifyHTTPError` kannte Budget-Fehler nur bei 429/402, also ging der 422 als `400 invalid_request_error` an den Client. Entdeckt beim Verifikations-`curl` des `[1m]`-Fixes.
 - **Version stand seit Juni auf 1.1**, 151 Commits später; das Repo hatte kein einziges Tag.
+- **Warum überhaupt Mammouth?** Gerhard hatte Mammouth heute nicht benutzt. `costs.db` zeigte 45 Calls `claude-sonnet-5` (18:28–18:46, je 7–17k Input, 11 Output): der Sicherheits-Prüfer des Auto-Modus von Claude Code. Er fragt fest `claude-sonnet-5` an, sigoREST ordnet das Mammouth zu, und nach ~$1 war Mammouths 3-Stunden-Limit erreicht. Danach scheiterte jede Prüfung („auto mode's check had no usable answer“), und Claude Code wich auf `[1m]` aus. Das war der Auslöser der ganzen Mitschrift.
+- **Claude Code nimmt keine Proxy-Namen als Prüfer.** Das Debug-Log (`--debug-file`) zeigt: `ignoring CLAUDE_CODE_AUTO_MODE_MODEL=ci-claude-sonnet-5.5 because the API's safeguards refuse the classifier's escalated check on it; using the default classifier model instead`. Dasselbe gilt für `ANTHROPIC_DEFAULT_SONNET_MODEL`. Die serverseitige Prüfung über den Proxy liefert `server_no_result`, danach prüft Claude Code lokal mit eigenen Calls.
 - **`claude-ci`:** Die Zeile aus der Mitschrift (`claude-Ende` → `claude-ci-Ende`) war schon korrigiert. Dafür gab `exit` ohne Argument den Status des `echo` zurück, `rc` blieb unbenutzt.
 
 **Was gemacht wurde (alle Commits auf `main`, gepusht inkl. Tag):**
@@ -23,10 +25,13 @@ Gerhard brachte die Mitschrift einer anderen Session: Claude Code schickt im Aut
 | `47f817c` | `lookupModel` verwirft `[1m]`; Subtest `glm-4.5[1m]` |
 | `5c91e8e` | 422 + Budget-Marker → `ErrQuotaExceeded`; Test mit echtem Body; CLAUDE.md + README_kosten-budget |
 | `f11d59b` | Version 1.2, Tag `v1.2` |
+| `00df494` | Retro (erste Fassung) |
+| `9c05655` | `modelAliases`: `claude-sonnet-5` → `ci-claude-sonnet-5`; Test; README_api |
+| *(dieser)* | Version 1.3, Tag `v1.3`, Retro-Nachtrag |
 
-Außerhalb des Repos: `/usr/local/bin/claude-ci` Zeile 22 → `exit "$rc"`.
+Außerhalb des Repos (`/usr/local/bin/claude-ci`, von Gerhard bzw. Claude): `exit "$rc"`; `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`; `CLAUDE_CODE_AUTO_COMPACT_WINDOW` auskommentiert; `CLAUDE_CODE_AUTO_MODE_MODEL` probiert und wieder entfernt (wirkungslos, s.o.).
 
-Verifikation: Test-Server 19080 mit `glm-5.3-flash[1m]` → HTTP 200. Live nach Deploy: `/api/version` → 1.2; `claude-sonnet-5[1m]` → HTTP 402 `billing_error` (vorher 400 `not_found_error`, dann 400 `invalid_request_error`).
+Verifikation: Test-Server 19080 mit `glm-5.3-flash[1m]` → HTTP 200. Live nach Deploy: `/api/version` → 1.2; `claude-sonnet-5[1m]` → HTTP 402 `billing_error` (vorher 400 `not_found_error`, dann 400 `invalid_request_error`). Alias: Test-Server `claude-sonnet-5` → HTTP 200, gebucht als `ci-claude-sonnet-5` bei cheaperinference.
 
 **Erkenntnisse & Learnings:**
 
@@ -35,10 +40,15 @@ Verifikation: Test-Server 19080 mit `glm-5.3-flash[1m]` → HTTP 200. Live nach 
 3. **Der Test-Server hat nicht alle Keys.** Der Mammouth-Key steht nur in `/usr/local/slib/sigoREST/.env` (600, root), nicht in `~/.env`. Test-Calls gegen den Test-Server deshalb über Z.ai/Moonshot/cheaperinference; Mammouth-Pfade erst live prüfen.
 4. **`sed` mit `^exit$` traf nicht**, weil die Zeile ein Leerzeichen am Ende hatte. Nach `sed -i` immer die Zeile anzeigen, `bash -n` allein beweist nichts.
 5. **Mitschriften anderer Sessions stimmen nicht immer mit dem Stand überein** (Zeilennummer um eins daneben, Änderung schon erledigt). Erst die Datei lesen, dann ändern.
-6. **Teamleiter-Modus funktioniert für kleine Fixes gut:** Haiku bekam exakte Anweisungen (Stelle, Code, Test, Prüfbefehle), die Berichte stimmten. Eigene Kontrolle mit `gofmt`, Build und gezieltem Testlauf bleibt Pflicht. `rtk` kürzt `go test -v`, für Einzelergebnisse `rtk proxy` nehmen.
+6. **Bei „ich habe das nicht benutzt“ zuerst `costs.db` fragen.** `/api/costs?period=today` zeigt Kanäle und Modelle, `sqlite3 -readonly /var/sigoREST/costs.db` die Uhrzeiten. Das Token-Muster (viel Input, ~10 Output) verrät automatische Prüf-Calls.
+7. **Doku-Aussagen zu Claude Code mit dem Debug-Log gegenprüfen.** Laut Doku ist `CLAUDE_CODE_AUTO_MODE_MODEL` einstellbar. Erst das Log zeigte, dass Proxy-Namen abgelehnt werden. Lösung deshalb im Proxy (Alias), nicht im Client.
+8. **Nicht zu früh nachsehen.** Gerhard hatte `claude-ci` noch nicht gespeichert, als Claude prüfte. Bei Änderungen durch Gerhard erst den Zeitstempel ansehen bzw. auf „gespeichert“ warten.
+9. **Teamleiter-Modus funktioniert für kleine Fixes gut:** Haiku bekam exakte Anweisungen (Stelle, Code, Test, Prüfbefehle), die Berichte stimmten. Eigene Kontrolle mit `gofmt`, Build und gezieltem Testlauf bleibt Pflicht. `rtk` kürzt `go test -v`, für Einzelergebnisse `rtk proxy` nehmen.
 
 **Offen:**
 - `[1m]` über Mammouth mit echter Antwort prüfen, sobald das 3-Stunden-Limit frei ist.
+- In der nächsten `claude-ci`-Session im Auto-Modus prüfen, dass Prüfer-Calls als `ci-claude-sonnet-5` gebucht werden.
+- Unklar: Opus-Calls mit 9 Output-Tokens in golisp2helper (Prüfer auf Subagenten-Modell?).
 - Ob sigoREST beim 422 vor dem Fix Kanäle gewechselt hat: nur im Journal sichtbar (Claude hat keinen Zugriff).
 - `MITSCHRIFT.md.d/` liegt unversioniert im Repo.
 - Weiter offen aus Oktober: Mammouth-Spend vs. sigoREST-Anteil, Z.ai-Denkmodelle mit `max_tokens` 4096.

@@ -294,6 +294,6 @@ werden.
 ```bash
 curl -s http://localhost:9080/ping            # "pong" — für Load Balancer
 curl -s http://localhost:9080/api/health      # Server-Status, Anzahl Modelle, Circuit Breaker pro Kanal/Modell
-curl -s http://localhost:9080/api/version     # {"version":"1.2","component":"sigoREST"}
+curl -s http://localhost:9080/api/version     # {"version":"1.3","component":"sigoREST"}
 curl -s http://localhost:9080/api/help        # Dokumentation aller Endpunkte als JSON
 ```
