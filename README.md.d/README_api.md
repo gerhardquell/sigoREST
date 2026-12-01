@@ -150,7 +150,11 @@ claude "Hallo"
 ```
 
 - Unterstützt Tool-Calling, SSE-Streaming und Extended Thinking.
-- Modellwahl 1:1 wie bei `/v1/chat/completions` (ID/Shortcode, kein Alias).
+- Modellwahl wie bei `/v1/chat/completions` (ID/Shortcode). Ausnahme: Ein
+  Suffix `[1m]` wird ohne Suffix aufgelöst, und der Alias
+  `claude-sonnet-5` → `ci-claude-sonnet-5` (Tabelle `modelAliases` in
+  `sigoREST/main.go`) leitet den Claude-Code-Auto-Modus-Klassifikator auf
+  cheaperinference statt Mammouth um.
 - Kein separater Auth-Mechanismus (gleiche IP-Zugriffskontrolle wie alle
   anderen Endpunkte).
 - Keine Memory-/System-Prompt-/Session-Injektion — der Client verwaltet

@@ -1606,3 +1606,15 @@ func TestChatCompletions_UsageDetailsOmittedWhenZero(t *testing.T) {
 		t.Fatalf("expected no detail objects for zero values, got %s", body)
 	}
 }
+
+func TestLookupModel_Alias(t *testing.T) {
+	srv, _ := newTestServer(t)
+	srv.models["claude-sonnet-5"] = ModelInfo{ID: "claude-sonnet-5"}
+	srv.models["ci-claude-sonnet-5"] = ModelInfo{ID: "ci-claude-sonnet-5"}
+	for _, q := range []string{"claude-sonnet-5", "Claude-Sonnet-5", "claude-sonnet-5[1m]"} {
+		lr, ok := srv.lookupModel(q)
+		if !ok || lr.ID != "ci-claude-sonnet-5" {
+			t.Fatalf("lookupModel(%q) = id %q ok=%v, want ci-claude-sonnet-5", q, lr.ID, ok)
+		}
+	}
+}

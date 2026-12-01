@@ -685,6 +685,15 @@ func (s *Server) lookupModelMemory(query string) (lookupResult, bool) {
 	return lookupResult{}, false
 }
 
+// modelAliases leitet Modellnamen, die ein Client fest verdrahtet hat, auf ein
+// anderes Modell um. Claude Code schickt den Auto-Modus-Klassifikator immer als
+// "claude-sonnet-5" und lehnt Proxy-Namen dafür ab; ohne Alias landet er bei
+// Mammouth (eigenes 3-Stunden-Budget).
+// shortcut: fest im Code, Änderung braucht Rebuild; bei mehr Einträgen in -data-dir auslagern.
+var modelAliases = map[string]string{
+	"claude-sonnet-5": "ci-claude-sonnet-5",
+}
+
 // lookupModel ist die vollständige Auflösung: erst der In-Memory-Teil
 // (lookupModelMemory), dann die persistente ID-Registry, die zusätzlich
 // Shortcodes mit Kanal-Suffix ("zai-glm45-2") und retired Modelle
@@ -699,9 +708,13 @@ func (s *Server) lookupModelMemory(query string) (lookupResult, bool) {
 // lookupModelMemory.
 //
 // Ein "[1m]"-Suffix (Claude-Code-Konvention für die 1M-Kontext-Variante)
-// wird ignoriert, da der Proxy keine Kontextvarianten kennt.
+// wird ignoriert, da der Proxy keine Kontextvarianten kennt. Danach werden
+// Aliase aus modelAliases aufgelöst.
 func (s *Server) lookupModel(query string) (lookupResult, bool) {
 	query = strings.TrimSuffix(query, "[1m]")
+	if alias, ok := modelAliases[strings.ToLower(query)]; ok {
+		query = alias
+	}
 	s.mu.RLock()
 	if lr, ok := s.lookupModelMemory(query); ok {
 		s.mu.RUnlock()
