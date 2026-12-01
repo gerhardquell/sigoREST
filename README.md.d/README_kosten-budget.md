@@ -216,7 +216,7 @@ KI-Schwärme.
 
 Mammouth (LiteLLM-Gateway) meldet ein erschöpftes User-Budget als HTTP 429
 (`"type":"budget_exceeded"`, `ExceededBudget: User=… over budget`),
-unabhängig vom Guthaben. `classifyHTTPError` erkennt 429/402 mit
+unabhängig vom Guthaben. `classifyHTTPError` erkennt 429/402/422 mit
 `budget_exceeded`/`ExceededBudget`/`insufficient_quota` im Body als
 `ErrQuotaExceeded` — nicht retrybar, kein Failover (alle Keys = derselbe
 User), der Client bekommt 402 (`budget_exceeded` bzw. `billing_error` in der

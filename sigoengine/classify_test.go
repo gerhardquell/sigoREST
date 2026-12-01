@@ -17,6 +17,19 @@ func TestClassifyHTTPError_BudgetExceeded429IsQuotaNotRetryable(t *testing.T) {
 	}
 }
 
+// mammouthTeamLimitBody: echter Body vom 2026-12-01, HTTP 422 (3-Stunden-Limit des Teams).
+const mammouthTeamLimitBody = `{"error":{"message":"ExceededBudget: you reached the 3-hour spend limit your team owner set for you: $1.02 spent of $1.00 over the last 3 hours.","type":"budget_exceeded","param":null,"code":"422"}}`
+
+func TestClassifyHTTPError_BudgetExceeded422IsQuota(t *testing.T) {
+	e := classifyHTTPError(422, mammouthTeamLimitBody, nil)
+	if e.Type != ErrQuotaExceeded {
+		t.Fatalf("Type = %q, want %q", e.Type, ErrQuotaExceeded)
+	}
+	if e.IsRetryable() {
+		t.Fatal("Budget-Fehler darf nicht wiederholt werden")
+	}
+}
+
 func TestClassifyHTTPError_OpenAIInsufficientQuotaIsQuota(t *testing.T) {
 	body := `{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}`
 	if e := classifyHTTPError(429, body, nil); e.Type != ErrQuotaExceeded {

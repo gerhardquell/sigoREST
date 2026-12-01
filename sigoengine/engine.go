@@ -156,6 +156,7 @@ func ClassifyError(err error) *APIError {
 // quotaExceededMarkers erkennen ein erschöpftes Budget im Fehler-Body:
 // LiteLLM-Gateways (Mammouth) senden type "budget_exceeded" + Message
 // "ExceededBudget: ...", OpenAI-kompatible Provider "insufficient_quota".
+// Mammouth meldet das 3-Stunden-Team-Limit als HTTP 422 (seit 2026-12).
 var quotaExceededMarkers = []string{"budget_exceeded", "ExceededBudget", "insufficient_quota"}
 
 func isQuotaExceededBody(body string) bool {
@@ -170,7 +171,7 @@ func isQuotaExceededBody(body string) bool {
 // classifyHTTPError klassifiziert HTTP-Status-Codes als APIError
 func classifyHTTPError(statusCode int, message string, err error) *APIError {
 	switch {
-	case (statusCode == 429 || statusCode == 402) && isQuotaExceededBody(message):
+	case (statusCode == 429 || statusCode == 402 || statusCode == 422) && isQuotaExceededBody(message):
 		return &APIError{
 			Type:       ErrQuotaExceeded,
 			StatusCode: statusCode,

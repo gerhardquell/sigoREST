@@ -103,7 +103,7 @@ Tool-Call-Repair o.ä.
   echten Usage-Chunk greift `EstimateUsage` und bucht ein Vielfaches.
 - `costDB` und `idRegistry` sind nil-safe; ein DB-Fehler wird nur geloggt und
   darf nie den Response-Pfad stören.
-- Provider-Budget erschöpft (429/402 mit `budget_exceeded`,
+- Provider-Budget erschöpft (429/402/422 mit `budget_exceeded`,
   `ExceededBudget`, `insufficient_quota`) ist `ErrQuotaExceeded`: kein Retry,
   kein Failover.
 - Ollama hat keinen API-Key und bekommt seinen Kanal über
