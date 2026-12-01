@@ -697,7 +697,11 @@ func (s *Server) lookupModelMemory(query string) (lookupResult, bool) {
 // (Go's RWMutex lässt neue Reader hinter einem wartenden Writer
 // verhungern). Aufrufer, die den Lock bereits halten, nutzen
 // lookupModelMemory.
+//
+// Ein "[1m]"-Suffix (Claude-Code-Konvention für die 1M-Kontext-Variante)
+// wird ignoriert, da der Proxy keine Kontextvarianten kennt.
 func (s *Server) lookupModel(query string) (lookupResult, bool) {
+	query = strings.TrimSuffix(query, "[1m]")
 	s.mu.RLock()
 	if lr, ok := s.lookupModelMemory(query); ok {
 		s.mu.RUnlock()

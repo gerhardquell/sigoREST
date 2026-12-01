@@ -843,6 +843,13 @@ func TestLookupModel_ChannelSuffixAndRetired(t *testing.T) {
 		}
 	})
 
+	t.Run("claude-code [1m] suffix ignored", func(t *testing.T) {
+		lr, ok := srv.lookupModel("glm-4.5[1m]")
+		if !ok || lr.ID != "glm-4.5" || lr.Retired {
+			t.Fatalf("lookupModel(glm-4.5[1m]) = %+v, ok=%v", lr, ok)
+		}
+	})
+
 	t.Run("channel suffix on shortcode", func(t *testing.T) {
 		lr, ok := srv.lookupModel(active.Shortcode + "-2")
 		if !ok {
